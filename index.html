@@ -31,12 +31,12 @@ function render(){
  }
  if(s.phase==='vote'){
    if(uid===s.storyteller)g.innerHTML=`<div class="notice">İpucu: “${esc(s.clue)}” — oyuncular tahmin yapıyor.</div>`;
-   else if(!s.votes[uid]){g.innerHTML=`<div class="notice">İpucu: “${esc(s.clue)}” — anlatıcının kartını tahmin et.</div><div class="votegrid">${s.table.map((c,i)=>`<button class="vote" data-v="${i}"><img src="${c.file}"><small>Seçenek ${i+1}</small></button>`).join('')}</div><button id="sendVote" disabled>Oyumu gönder</button>`;let v=-1;g.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{v=+b.dataset.v;g.querySelectorAll('.vote').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');$('sendVote').disabled=false});$('sendVote').onclick=async()=>{s.votes[uid]=v;await advanceVote();}}
+   else if(!s.votes[uid]){g.innerHTML=`<div class="notice">İpucu: “${esc(s.clue)}” — anlatıcının kartını tahmin et.</div><div class="votegrid">${s.table.map((c,i)=>`<button class="vote" data-v="${i}"><img src="${files[c.id]}"><small>Seçenek ${i+1}</small></button>`).join('')}</div><button id="sendVote" disabled>Oyumu gönder</button>`;let v=-1;g.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{v=+b.dataset.v;g.querySelectorAll('.vote').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');$('sendVote').disabled=false});$('sendVote').onclick=async()=>{s.votes[uid]=v;await advanceVote();}}
    else g.innerHTML='<div class="notice">Oyunuz gizlice kaydedildi. Diğer oyuncuları bekliyorsun.</div>';
  }
- if(s.phase==='reveal'){g.innerHTML=`<div class="notice">İpucu: “${esc(s.clue)}” — anlatıcının kartı altın çerçeveli.</div><div class="votegrid">${s.table.map((c,i)=>`<div class="player" style="${c.owner===s.storyteller?'border:2px solid var(--gold)':''}"><img style="width:100%;aspect-ratio:363/527;object-fit:cover" src="${c.file}"><small>${c.owner===s.storyteller?'★ Anlatıcının kartı':'Kart '+(i+1)}</small><p>${Object.entries(s.votes).filter(([p,v])=>v===i).map(([p])=>esc(s.players.find(x=>x.id===p).name)).join(', ')}</p></div>`).join('')}</div><div class="notice">${s.lastResult||''}</div>${s.host===uid?'<button id="next">Sonraki tur</button>':''}`;$('next')?.addEventListener('click',nextRound)}
+ if(s.phase==='reveal'){g.innerHTML=`<div class="notice">İpucu: “${esc(s.clue)}” — anlatıcının kartı altın çerçeveli.</div><div class="votegrid">${s.table.map((c,i)=>`<div class="player" style="${c.owner===s.storyteller?'border:2px solid var(--gold)':''}"><img style="width:100%;aspect-ratio:363/527;object-fit:cover" src="${files[c.id]}"><small>${c.owner===s.storyteller?'★ Anlatıcının kartı':'Kart '+(i+1)}</small><p>${Object.entries(s.votes).filter(([p,v])=>v===i).map(([p])=>esc(s.players.find(x=>x.id===p).name)).join(', ')}</p></div>`).join('')}</div><div class="notice">${s.lastResult||''}</div>${s.host===uid?'<button id="next">Sonraki tur</button>':''}`;$('next')?.addEventListener('click',nextRound)}
 }
-function card(c,i){return `<button class="card" data-c="${i}"><img src="${c.file}"></button>`}
+function card(c,i){return `<button class="card" data-c="${i}"><img src="${files[c.id]}"></button>`}
 function wireHand(kind){let idx=-1;$('gameArea').querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{idx=+b.dataset.c;$('gameArea').querySelectorAll('.card').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');$('sendCard').disabled=false});$('sendCard').onclick=async()=>{if(idx<0)return;let p=me(),c=p.hand.splice(idx,1)[0];if(kind==='story'){let clue=$('clue').value.trim();if(!clue)return alert('İpucu yaz.');room.state.clue=clue;room.state.table=[{...c,owner:uid}];room.state.storyteller=uid;room.state.phase='submit';room.state.submissions={};}else{room.state.submissions[uid]=c;}await persist();await refresh();await checkSubmissions();}}
 async function refresh(){let {data,error}=await sb.from('game_rooms').select('*').eq('code',roomCode).single();if(!error){room=data;render()}}
 async function checkSubmissions(){if(room.state.phase==='submit'){let others=room.state.players.filter(p=>p.id!==room.state.storyteller);if(others.every(p=>room.state.submissions[p.id])){room.state.table=shuffle([...room.state.table,...others.map(p=>({...room.state.submissions[p.id],owner:p.id}))]);room.state.phase='vote';room.state.votes={};await persist();await refresh()}}}
@@ -51,7 +51,7 @@ async function enter(code,name,create){
   if(create){
    // Oda oluştururken önce SELECT atma: eski kod bu gereksiz istekte takılıp
    // TypeError: Load failed verebiliyordu. Doğrudan INSERT yap.
-   let deck=shuffle(files.map((file,id)=>({id,file})));
+   let deck=shuffle(files.map((file,id)=>({id})));
    room={code,state:{host:uid,phase:'lobby',players:[{id:uid,name,score:0,hand:[]}],deck,round:0}};
    let saved=await sb.from('game_rooms').insert(room).select('code').single();
    if(saved.error)throw saved.error;
